@@ -71,7 +71,8 @@ audio stay responsive. Set `RDPY_GFX_THREAD=0` to decode on the network thread i
 
 plus a pure-Python wheel (`py3-none-any`, any platform) and the source archive. Every desktop
 wheel is installed and checked (`tools/check_wheel.py`, i.e. `python -m rdpy.selftest`) before
-it is kept. The decoders need Cython and a C compiler to build, not NumPy (NumPy is only a
+it is kept, with PyAV installed next to it so that the H.264 decoder is tested too (PyAV has no
+wheel for 32-bit Windows: that check runs without it). The decoders need Cython and a C compiler to build, not NumPy (NumPy is only a
 runtime dependency).
 
 iOS and Android wheels are tested too, in the iOS simulator and the Android emulator of the

@@ -14,7 +14,9 @@ RdpyManyQt build helper (local builds and releases).
                                            android / ios (needs the matching SDK; their
                                            tests take NumPy / PyAV from pypi.flet.dev
                                            where it has them, see tools/cibw.py)
-    python tools/build.py check [--pure]   check the installed wheel (python -m rdpy.selftest)
+    python tools/build.py check [--pure] [--install-av]
+                                           check the installed wheel (python -m rdpy.selftest);
+                                           --install-av first installs PyAV (H.264) from a wheel
     python tools/build.py release          tag v<version> on HEAD and force-push it: the
                                            GitHub workflow builds every platform and
                                            publishes (or replaces) the release "v<version>"

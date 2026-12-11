@@ -4,6 +4,11 @@ RdpyManyQt 3.1.3 (2026) - by UsamaTN <ininou.oussematn@gmail.com>, forked from r
 
 ## Visual effects, Windows start-up fixes (3.8.0):
 
+- Wheel builds: PyAV (`av`, the `h264` extra) is now installed into the test environment of every desktop wheel
+  and of the pure-Python wheel (`tools/check_wheel.py --install-av`, binary wheels only), so the self test checks
+  the H.264 decoder instead of printing "av (PyAV, optional) not installed: H.264 off" and "PyAV (av) not
+  installed; H.264/AVC codec support disabled". PyAV has no wheel for 32-bit Windows: there the check only
+  warns (`--require-av` makes a missing PyAV an error). The wheels themselves are unchanged: PyAV stays optional.
 - Visual effects as in FreeRDP (`rdpy/protocol/rdp/visualeffects.py`): `--network TYPE`
   (`FreeRDP_ConnectionType`: modem, broadband-low, satellite, broadband-high, wan, lan, autodetect, 0 - 7) sets
   the wallpaper, font smoothing, desktop composition, full window drag, menu animations and themes of that

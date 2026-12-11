@@ -78,7 +78,12 @@ skip = [
     "*-musllinux_i686", #   the wheel could not be installed without compilers
 ]
 build-frontend = "build"
-test-command = "python {project}/tools/check_wheel.py"
+# --install-av: PyAV (the "h264" extra) is installed into every test environment from a binary wheel,
+# so the H.264 decoder is tested instead of reported as "not installed: H.264 off". PyAV has wheels
+# for every desktop target (CPython 3.11 - 3.15) except 32-bit Windows, where the check only warns
+# (a missing optional package must not lose the wheel). Not a global test-requires: tools/cibw.py
+# reads the global options for iOS / Android too, where PyPI has no PyAV.
+test-command = "python {project}/tools/check_wheel.py --install-av"
 # recent cryptography releases ship no wheels for Intel macOS, 32-bit Windows (>= 49) or
 # Windows ARM64 (> 46.0.3): install the newest release that has a wheel instead of
 # compiling it (Rust + OpenSSL); pip then picks a pyOpenSSL / service-identity that accept it
