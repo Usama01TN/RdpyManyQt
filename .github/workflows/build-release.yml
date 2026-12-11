@@ -160,7 +160,8 @@ jobs:
       - name: Check the pure-Python wheel
         run: |
           python -m pip install dist/*-py3-none-any.whl
-          cd tools && python check_wheel.py --pure
+          # --install-av: PyAV (H.264) is installed too, so that its decoder is checked
+          cd tools && python check_wheel.py --pure --install-av
       - uses: actions/upload-artifact@v4
         with:
           name: wheels-pure-sdist
