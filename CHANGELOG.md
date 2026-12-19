@@ -2,7 +2,7 @@
 
 RdpyManyQt 3.1.3 (2026) - by UsamaTN <ininou.oussematn@gmail.com>, forked from rdpyqt 2.1.6.
 
-## Visual effects, Windows start-up fixes (3.8.1):
+## AVC and drdynvc channel changes & fixes (3.8.1):
 - AVC444 follows rdpyqt (commit b1d6e68, "Unify AVC444 decoder state"): `AvcDecoder` no longer creates an
   auxiliary decoder for the second stream. The chroma stream of an LC=0 frame and the LC=2 chroma updates are
   decoded with the same codec context as the luma stream, so both stay on one H.264 reference sequence
