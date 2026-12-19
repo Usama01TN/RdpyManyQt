@@ -2,6 +2,22 @@
 
 RdpyManyQt 3.1.3 (2026) - by UsamaTN <ininou.oussematn@gmail.com>, forked from rdpyqt 2.1.6.
 
+## Visual effects, Windows start-up fixes (3.8.1):
+- AVC444 follows rdpyqt (commit b1d6e68, "Unify AVC444 decoder state"): `AvcDecoder` no longer creates an
+  auxiliary decoder for the second stream. The chroma stream of an LC=0 frame and the LC=2 chroma updates are
+  decoded with the same codec context as the luma stream, so both stay on one H.264 reference sequence
+  (`_dec2`, `_prime_aux_decoder` and `_get_aux_decoder` are gone, `_advance_auxiliary_sequence` replaces them,
+  in `avc.py` and `avc.pyx`). An LC=0 frame whose luma cannot be decoded still advances the sequence with its
+  chroma stream (it returns `None` as before). LC=2 no longer waits for a primed auxiliary decoder: it returns the
+  `b""` sentinel only when there is no cached luma, the luma is stale or the chroma frame is not decodable.
+  `flush()`, `request_keyframe()` and `close()` act on one decoder and a hard reset calls `on_hard_reset` once.
+  The RDPGFX layer (`channels/drdynvc.py`) drops what only existed for the second decoder: the LC=2 arrival time,
+  the "aux decoder stuck" reconnect timer and the halved reconnect timeout while LC=2 frames arrive. Recovery
+  after a hard reset is `_AVC_RECONNECT_TIMEOUT` and the soft reset limit, as for AVC420.
+- Not taken from that rdpyqt commit: the pointer scaling of `qt6.py` (`scalePointerCoords`). `QRemoteDesktop.toRemote()`
+  already maps widget to remote coordinates (smart sizing, aspect ratio, centring) before
+  `sendMouseMoveCoords()` is called, so a second scaling would shift the pointer.
+
 ## Visual effects, Windows start-up fixes (3.8.0):
 
 - Mobile wheel tests: more of them run. cibuildwheel only tests the architecture of the machine ("Skipping tests on
@@ -71,20 +87,6 @@ RdpyManyQt 3.1.3 (2026) - by UsamaTN <ininou.oussematn@gmail.com>, forked from r
 - `python -m rdpy.selftest` now imports the whole client stack, loads the SSH agent channel without
   `socket.AF_UNIX` (as on Windows), and checks the connection type and performance flag tables against FreeRDP's,
   so the wheel builds on every platform catch both kinds of regression.
-- AVC444 follows rdpyqt (commit b1d6e68, "Unify AVC444 decoder state"): `AvcDecoder` no longer creates an
-  auxiliary decoder for the second stream. The chroma stream of an LC=0 frame and the LC=2 chroma updates are
-  decoded with the same codec context as the luma stream, so both stay on one H.264 reference sequence
-  (`_dec2`, `_prime_aux_decoder` and `_get_aux_decoder` are gone, `_advance_auxiliary_sequence` replaces them,
-  in `avc.py` and `avc.pyx`). An LC=0 frame whose luma cannot be decoded still advances the sequence with its
-  chroma stream (it returns `None` as before). LC=2 no longer waits for a primed auxiliary decoder: it returns the
-  `b""` sentinel only when there is no cached luma, the luma is stale or the chroma frame is not decodable.
-  `flush()`, `request_keyframe()` and `close()` act on one decoder and a hard reset calls `on_hard_reset` once.
-  The RDPGFX layer (`channels/drdynvc.py`) drops what only existed for the second decoder: the LC=2 arrival time,
-  the "aux decoder stuck" reconnect timer and the halved reconnect timeout while LC=2 frames arrive. Recovery
-  after a hard reset is `_AVC_RECONNECT_TIMEOUT` and the soft reset limit, as for AVC420.
-- Not taken from that rdpyqt commit: the pointer scaling of `qt6.py` (`scalePointerCoords`). `QRemoteDesktop.toRemote()`
-  already maps widget to remote coordinates (smart sizing, aspect ratio, centring) before
-  `sendMouseMoveCoords()` is called, so a second scaling would shift the pointer.
 
 ## Channels folder (3.7.0):
 
