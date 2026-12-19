@@ -11,21 +11,21 @@ RdpyManyQt is a Python-based remote desktop client that brings Microsoft Remote 
 ## Installation:
 
 ```sh
-pip install rdpymanyqt --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.8.0
+pip install rdpymanyqt --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.8.1
 ```
 
 To use the H.264 decoding feature, please install it as follows:
 
 ```sh
-pip install "rdpymanyqt[h264]" --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.8.0
+pip install "rdpymanyqt[h264]" --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.8.1
 ```
 
 Serial port, smart card and USB redirection need optional packages:
 
 ```sh
-pip install "rdpymanyqt[serial]" --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.8.0      # pyserial
-pip install "rdpymanyqt[smartcard]" --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.8.0   # pyscard (+ the PC/SC service: pcscd on Linux)
-pip install "rdpymanyqt[usb]" --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.8.0         # python-libusb1 (+ libusb: bundled on Windows, the libusb-1.0
+pip install "rdpymanyqt[serial]" --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.8.1      # pyserial
+pip install "rdpymanyqt[smartcard]" --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.8.1   # pyscard (+ the PC/SC service: pcscd on Linux)
+pip install "rdpymanyqt[usb]" --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.8.1         # python-libusb1 (+ libusb: bundled on Windows, the libusb-1.0
                                       # package on Linux, brew install libusb on macOS)
 ```
 
@@ -33,7 +33,7 @@ On iOS and Android, PyPI has no wheels of NumPy, PyAV or cryptography: add Flet'
 index, which has them (and PyAV for H.264) for CPython 3.12 - 3.14:
 
 ```sh
-pip install --extra-index-url https://pypi.flet.dev "rdpymanyqt[h264]" --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.8.0
+pip install --extra-index-url https://pypi.flet.dev "rdpymanyqt[h264]" --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.8.1
 ```
 
 (with Briefcase or another app packager, set `PIP_EXTRA_INDEX_URL=https://pypi.flet.dev`).
@@ -44,7 +44,7 @@ and the device redirection modules.
 
 Video decoding and audio playback need native code to run in real time:
 
-* Install PyAV (`pip install "rdpymanyqt[h264]" --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.8.0`); without it the server falls back to much
+* Install PyAV (`pip install "rdpymanyqt[h264]" --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.8.1`); without it the server falls back to much
   slower codecs.
 * Build the Cython decoders: run `pip install .` from the project folder (on Windows this
   needs the *Microsoft C++ Build Tools*). At start-up the client logs which decoders are
@@ -638,7 +638,7 @@ server lets it go, and when it is unplugged.
 | `auto`                              | the devices plugged in while connected (hubs excepted)                    |
 
 ```sh
-pip install "rdpymanyqt[usb]" --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.8.0     # python-libusb1
+pip install "rdpymanyqt[usb]" --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.8.1     # python-libusb1
 rdpyqt --usb-list
 rdpyqt -u user -p password --usb 0781:5567 --usb addr:1:7 server
 ```

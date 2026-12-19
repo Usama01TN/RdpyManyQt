@@ -6,7 +6,7 @@ from __future__ import absolute_import, division, print_function
 from sys import platform
 from os import environ
 
-__version__ = u'3.8.0'  # RdpyManyQt version (Keep in sync with pyproject.toml)
+__version__ = u'3.8.1'  # RdpyManyQt version (Keep in sync with pyproject.toml)
 
 # OpenSSL 3 keeps RC4, DES... in a "legacy" provider that can not be loaded where OpenSSL is linked statically without
 # loadable modules: the cryptography wheels of iOS (and, depending on the packager, of Android). cryptography <= 44
