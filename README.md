@@ -11,21 +11,21 @@ RdpyManyQt is a Python-based remote desktop client that brings Microsoft Remote 
 ## Installation:
 
 ```sh
-pip install rdpymanyqt --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.8.1
+pip install rdpymanyqt --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.9.0
 ```
 
 To use the H.264 decoding feature, please install it as follows:
 
 ```sh
-pip install "rdpymanyqt[h264]" --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.8.1
+pip install "rdpymanyqt[h264]" --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.9.0
 ```
 
 Serial port, smart card and USB redirection need optional packages:
 
 ```sh
-pip install "rdpymanyqt[serial]" --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.8.1      # pyserial
-pip install "rdpymanyqt[smartcard]" --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.8.1   # pyscard (+ the PC/SC service: pcscd on Linux)
-pip install "rdpymanyqt[usb]" --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.8.1         # python-libusb1 (+ libusb: bundled on Windows, the libusb-1.0
+pip install "rdpymanyqt[serial]" --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.9.0      # pyserial
+pip install "rdpymanyqt[smartcard]" --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.9.0   # pyscard (+ the PC/SC service: pcscd on Linux)
+pip install "rdpymanyqt[usb]" --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.9.0         # python-libusb1 (+ libusb: bundled on Windows, the libusb-1.0
                                       # package on Linux, brew install libusb on macOS)
 ```
 
@@ -33,7 +33,7 @@ On iOS and Android, PyPI has no wheels of NumPy, PyAV or cryptography: add Flet'
 index, which has them (and PyAV for H.264) for CPython 3.12 - 3.14:
 
 ```sh
-pip install --extra-index-url https://pypi.flet.dev "rdpymanyqt[h264]" --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.8.1
+pip install --extra-index-url https://pypi.flet.dev "rdpymanyqt[h264]" --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.9.0
 ```
 
 (with Briefcase or another app packager, set `PIP_EXTRA_INDEX_URL=https://pypi.flet.dev`).
@@ -44,7 +44,7 @@ and the device redirection modules.
 
 Video decoding and audio playback need native code to run in real time:
 
-* Install PyAV (`pip install "rdpymanyqt[h264]" --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.8.1`); without it the server falls back to much
+* Install PyAV (`pip install "rdpymanyqt[h264]" --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.9.0`); without it the server falls back to much
   slower codecs.
 * Build the Cython decoders: run `pip install .` from the project folder (on Windows this
   needs the *Microsoft C++ Build Tools*). At start-up the client logs which decoders are
@@ -238,7 +238,8 @@ rdpyqt -u user -p password -w 1920 -h 1080 rdp_server:3389
 | `--audio-latency MS`               | Smallest audio buffer                                                                                                                          | `60`     |
 | `--share DIR[=NAME]`               | Same as `--drive NAME=DIR`                                                                                                                     |          |
 | `--size WIDTHxHEIGHT`              | Same as `-w` / `-h`                                                                                                                            |          |
-| `--connect-timeout MS`             | Give up when the connection (TCP connect and RDP connection sequence) is not established in time                                               | `15000`  |
+| `--proxy URL`                      | SOCKS5 or HTTP CONNECT proxy for the RDP connection (see *Connecting through a proxy*) | direct   |
+| `--connect-timeout MS`             | Timeout for opening TCP (including a proxy handshake) and then for the RDP connection sequence                                                 | `15000`  |
 | `--timeout MS`                     | Drop a connection whose data is not acknowledged in time; TCP keep-alive (5 s, every 2 s, 3 probes) detects a dead server | `9000`   |
 | `--shell COMMAND`, `--workdir DIR` | Start a program instead of the desktop (the server policy must allow it)                                                                       |          |
 | `--no-dynamic-resolution`          | Resizing the window reconnects with the new size instead of using the display control channel (`--dynamic-resolution` turns it back on)        | dynamic  |
@@ -246,6 +247,43 @@ rdpyqt -u user -p password -w 1920 -h 1080 rdp_server:3389
 | `--scale-device 100\|140\|180`      | Remote device scale factor                                                                                           | `100`    |
 | `--app-cmd ARGS`, `--app-workdir DIR`, `--app-hidef on\|off` | Command line, working folder and Enhanced RemoteApp of `--app` (see *RemoteApp*)                                    |          |
 | `--usb-list`                       | List the local USB devices (bus, address, ids) and exit                                                                                        |          |
+
+### Connecting through a proxy
+
+Use `--proxy` before the RDP server name. The proxy must allow TCP connections to the
+server's RDP port (3389 by default). Leave the option out for a direct connection.
+
+```sh
+rdpyqt --proxy socks5://proxy.example.com:1080 -u alice desktop.example.com
+rdpyqt --proxy http://bob@proxy.example.com:8080 -u alice desktop.example.com:3390
+```
+
+The second command prompts for Bob's proxy password and Alice's RDP password separately.
+Use `user@host` to keep the proxy password out of the command line. The full URL also
+accepts `user:password@host`. Percent-encode special characters in either field, for example
+`%40` for `@`. Enclose IPv6 addresses in brackets when specifying a port.
+
+| Proxy URL | Default port | Optional authentication |
+|-----------|--------------|-------------------------|
+| `socks5://host` | 1080 | User name and password |
+| `http://host` | 80 | HTTP CONNECT with Basic authentication |
+
+Use a trusted connection to the proxy. Both methods send proxy credentials before RDP
+starts, without encryption on that first hop. The proxy resolves the RDP server name.
+Certificate checks still use the RDP server name and port. Reconnects use the same proxy,
+and a failed proxy connection never falls back to a direct connection.
+
+In the demo, enter the URL in **Proxy**. In an application, set the `proxy` property
+before `connectToHost()`. Give the full URL for authenticated proxies since the widget
+does not prompt. Supply passwords at runtime to keep them out of Qt Designer files.
+
+```python
+viewer.setProxy('socks5://proxy.example.com:1080')
+viewer.connectToHost()
+```
+
+Call `viewer.setProxy('')` to connect directly next time. The separate `--rdp2tcp` option
+forwards traffic through an established RDP session.
 
 ### Security:
 
@@ -279,7 +317,7 @@ getter / slot setter:
 
 | Group      | Properties                                                                                                                                                                  |
 |------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Connection | `host`, `port`, `username`, `password`, `domain`, `clientName`, `desktopWidth`, `desktopHeight`, `connectTimeout`, `ackTimeout`, `autoConnect`, `shell`, `workingDirectory` |
+| Connection | `host`, `port`, `proxy`, `username`, `password`, `domain`, `clientName`, `desktopWidth`, `desktopHeight`, `connectTimeout`, `ackTimeout`, `autoConnect`, `shell`, `workingDirectory` |
 | Display    | `colorDepth` (*ColorDepth*), `graphicsPipeline`, `avc444`                                                                                                                   |
 | Devices    | `clipboardMode` (*ClipboardMode*), `soundEnabled`, `microphoneEnabled`, `audioLatency`, `drives` (`'NAME=PATH'` list; also `addDrive()`, `removeDrive()`, `clearDrives()`)  |
 | Redirection| `printers` (`--printer` descriptions; `addPrinter()`, `clearPrinters()`), `serialPorts`, `parallelPorts` (`'NAME=PATH'`; `addSerialPort()`, `addParallelPort()`, `clearPorts()`), `smartcardEnabled`, `smartcardFilter`, `usbDevices` (`--usb` descriptions; `addUsbDevice()`) |
@@ -638,7 +676,7 @@ server lets it go, and when it is unplugged.
 | `auto`                              | the devices plugged in while connected (hubs excepted)                    |
 
 ```sh
-pip install "rdpymanyqt[usb]" --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.8.1     # python-libusb1
+pip install "rdpymanyqt[usb]" --find-links https://github.com/Usama01TN/RdpyManyQt/releases/expanded_assets/v3.9.0     # python-libusb1
 rdpyqt --usb-list
 rdpyqt -u user -p password --usb 0781:5567 --usb addr:1:7 server
 ```

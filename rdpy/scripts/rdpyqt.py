@@ -51,6 +51,7 @@ from rdpy.ui.qt import RDPClientQt, QRemoteDesktop, _get_qt_invoker  # noqa: E40
 from rdpy.core.error import RDPSecurityNegoFail  # noqa: E402
 from rdpy.protocol.rdp import rdp  # noqa: E402
 from rdpy.core import log  # noqa: E402
+from rdpy.core.proxy import Proxy, ProxyError, connectTCP, parseTarget  # noqa: E402
 
 # set_level() also clears the fast debug flag checked in the hot paths
 log.set_level(log.Level.INFO)
@@ -432,6 +433,9 @@ class RDPClientQtFactory(rdp.ClientFactory):
 
     def _endReason(self, reason):
         """The server's reason (Set Error Info) or the network error."""
+        value = getattr(reason, 'value', reason)
+        if isinstance(value, ProxyError):
+            return str(value)  # a reconnect can still have the previous session's error
         error = None
         if getattr(self, '_client', None) is not None:
             verifier = self._client._controller.getCertificateVerifier()
@@ -444,7 +448,6 @@ class RDPClientQtFactory(rdp.ClientFactory):
         if error:
             return error[1]
         from twisted.internet.error import TimeoutError
-        value = getattr(reason, 'value', reason)
         if isinstance(value, TimeoutError):
             return u'no answer from the server within %g s (--connect-timeout)' % self._options['connectTimeout']
         return str(value) if value else u'the connection was closed'
@@ -729,8 +732,10 @@ def help():
     \t    Shift + right-click > Smart sizing switches it at any time
     \t--stretch: same as --smart-sizing
     \t--keep-aspect: with smart sizing, keep the aspect ratio with black bars
+    \t--proxy URL: socks5://[user:password@]host[:port] or http://[user:password@]host[:port]
+    \t    HTTP uses CONNECT and Basic authentication. Use user@host to prompt for the proxy password.
     \t--connect-timeout MS: give up when the connection is not established in
-    \t    MS milliseconds (TCP connect and RDP connection sequence) [default : 15000]
+    \t    MS milliseconds (TCP connect including proxy, then RDP connection sequence) [default : 15000]
     \t--timeout MS: drop a connection whose sent data is not acknowledged in MS
     \t    milliseconds (FreeRDP /timeout, TCP keep-alive detects dead servers) [default : 9000]
     \t--wait SECONDS: with --info / --screenshot, time to wait after the first
@@ -747,7 +752,7 @@ DEFAULT_OPTIONS = {
     'bpp': 32, 'gfx': 'on', 'clipboard': 'files', 'sound': True, 'microphone': False,
     'shell': '', 'workdir': '', 'info': False, 'json': False, 'screenshot': '',
     'smartSizing': False, 'keepAspect': False,
-    'wait': 3.0, 'timeout': 60, 'connectTimeout': 15.0, 'security': None, 'host': '', 'port': 3389,
+    'wait': 3.0, 'timeout': 60, 'connectTimeout': 15.0, 'proxy': None, 'security': None, 'host': '', 'port': 3389,
     # device redirection: printer descriptions (rdpdr_printer.parsePrinterSpec),
     # (name, path, driver, permissive) serial ports, (name, path) parallel ports,
     # smart card reader filters (None: no smart card redirection)
@@ -855,7 +860,7 @@ def main():
         opts, args = getopt(argv, u'fou:p:d:w:h:r:', [
             u'kt=', u'kl=', u'swap-alt-meta', u'disable-avc444', u'drive=', u'share=', u'size=', u'bpp=', u'gfx=',
             u'clipboard=', u'no-clipboard', u'no-sound', u'microphone', u'audio-latency=', u'shell=', u'workdir=',
-            u'info', u'json', u'screenshot=', u'wait=', u'help', u'connect-timeout=', u'timeout=',
+            u'info', u'json', u'screenshot=', u'wait=', u'help', u'proxy=', u'connect-timeout=', u'timeout=',
             u'sec=', u'sec-nla=', u'sec-tls=', u'sec-rdp=', u'security=', u'cert=', u'cert-ignore',
             u'on-login-screen=', u'on-desktop=', u'on-logon-error=', u'on-transfer-start=', u'on-transfer-done=',
             u'smart-sizing', u'stretch', u'keep-aspect',
@@ -1091,6 +1096,8 @@ def main():
         elif opt in (u'--on-login-screen', u'--on-desktop', u'--on-logon-error', u'--on-transfer-start',
                      u'--on-transfer-done', u'--on-print'):
             hooks[opt[5:]] = arg
+        elif opt == u'--proxy':
+            options['proxy'] = arg
         elif opt in (u'--connect-timeout', u'--timeout'):
             try:
                 ms = int(arg)
@@ -1129,7 +1136,8 @@ def main():
         username = username or invitation.username or 'Expert'
         password = password or '*'
 
-    if not args:
+    # getopt stops at the first positional argument. Never silently ignore a trailing --proxy.
+    if len(args) != 1:
         help()
         sys.exit(1)
 
@@ -1176,18 +1184,23 @@ def main():
         settings.certificate = certMode
     options['security'] = settings
 
+    try:
+        ip, port = parseTarget(args[0])
+    except ValueError as e:
+        print(e)
+        sys.exit(1)
+
+    if options['proxy'] is not None:
+        try:
+            options['proxy'] = Proxy(options['proxy'], getpass)
+        except ValueError as e:
+            print(u'--proxy: %s' % e)
+            sys.exit(1)
+
     if not username:
         username = input(u'User: ')
     if not password:
         password = getpass()
-
-    if args[0].startswith('[') and ']' in args[0]:
-        ip, _, rest = args[0][1:].partition(']')
-        port = rest.lstrip(':') or u'3389'
-    elif args[0].count(':') == 1:
-        ip, port = args[0].split(':')
-    else:
-        ip, port = args[0], u'3389'
 
     # QApplication is already created at module load time (so qreactor could
     # bind to it).  Reuse that instance here.
@@ -1226,7 +1239,7 @@ def main():
         width, height = RailManager.desktopSize()
         log.info(u'RemoteApp: starting %s (session desktop %dx%d)' % (options['app'].program, width, height))
 
-    options['host'], options['port'] = ip, int(port)
+    options['host'], options['port'] = ip, port
     try:
         factory = RDPClientQtFactory(app, width, height, username, password, domain, keyboardType, keyboardLayout,
                                      u'nego',
@@ -1254,12 +1267,15 @@ def main():
         initial_widget.show()  # RemoteApp: only the program's windows are shown
     factory._w = initial_widget
 
-    connector = reactor.connectTCP(ip, int(port), factory, timeout=options['connectTimeout'])
+    try:
+        connector = connectTCP(reactor, ip, port, factory, options['connectTimeout'], options['proxy'])
+    except ValueError as e:
+        print(e)
+        sys.exit(1)
 
     def closedWithoutSession():
-        # window closed before the TCP connection exists: stop at once
-        if getattr(connector, 'state', None) == 'connecting':
-            connector.stopConnecting()
+        # Stop a pending TCP connection or a proxy handshake.
+        connector.disconnect()
         if reactor.running:
             reactor.stop()
         app.quit()
