@@ -10,7 +10,7 @@ Self test of an installed RdpyManyQt: the compiled decoders are present (unless
 (optional) can decode H.264, and
 the device redirection, display control, RemoteApp and USB modules load, the whole client stack
 imports (also where Python has no socket.AF_UNIX, as on Windows) and the visual effects tables
-(connection types, performance flags) are those of FreeRDP.
+(connection types, performance flags) are those of FreeRDP. SOCKS5 and HTTP CONNECT use in-memory transports.
     python -m rdpy.selftest [--pure]
 cibuildwheel runs it after each build (tools/check_wheel.py on desktops; directly
 on the iOS simulator and the Android emulator, which cannot see the project folder).
@@ -275,6 +275,98 @@ def _checkVisualEffects(errors):
         errors.append(u'modem performance flags: 0x%08x' % controller.getPerformanceFlags())
 
 
+def _checkProxy(errors):
+    """Exercise both handshakes with split replies, without a socket, a Qt binding or a running reactor."""
+    from rdpy.core.proxy import Proxy, connectTCP, parseTarget
+    from twisted.internet.protocol import ClientFactory, Protocol
+    from twisted.internet.testing import MemoryReactorClock, StringTransport
+
+    class Client(Protocol):
+        def connectionMade(self):
+            self.transport.write(b'RDP')
+
+        def dataReceived(self, data):
+            self.transport.write(data)
+
+    class Factory(ClientFactory):
+        protocol = Client
+
+        def clientConnectionFailed(self, connector, reason):
+            failures.append(reason.getErrorMessage())
+
+    def start(url, host='server'):
+        connector = connectTCP(clock, host, 3389, factory, 5, Proxy(url))
+        address, port, wrapper, timeout, _ = clock.tcpClients[-1]
+        if (address, port, timeout) != ('proxy', 1234, 5):
+            errors.append(u'wrong proxy connection')
+        protocol = wrapper.buildProtocol(None)
+        transport = StringTransport()
+        protocol.makeConnection(transport)
+        return protocol, transport, connector
+
+    if parseTarget('server') != ('server', 3389) or parseTarget('[::1]:3390') != ('::1', 3390):
+        errors.append(u'wrong RDP host or port')
+    clock, factory, failures = MemoryReactorClock(), Factory(), []
+    connectTCP(clock, 'server', 3389, factory, 5)
+    if clock.tcpClients[-1][:4] != ('server', 3389, factory, 5):
+        errors.append(u'direct connection changed')
+
+    tunnel, tcp, _ = start('socks5://u:p%40ss@proxy:1234')
+    if tcp.value() != b'\x05\x01\x02':
+        errors.append(u'wrong SOCKS5 authentication offer')
+    tcp.clear()
+    tunnel.dataReceived(b'\x05')
+    tunnel.dataReceived(b'\x02')
+    if tcp.value() != b'\x01\x01u\x04p@ss':
+        errors.append(u'wrong SOCKS5 authentication request')
+    tcp.clear()
+    tunnel.dataReceived(b'\x01\x00')
+    if tcp.value() != b'\x05\x01\x00\x03\x06server\x0d\x3d':
+        errors.append(u'SOCKS5 did not send the server name and port')
+    tcp.clear()
+    tunnel.dataReceived(b'\x05\x00\x00\x03\x03abc\x00')
+    if tcp.value():
+        errors.append(u'RDP started before the SOCKS5 reply was complete')
+    tunnel.dataReceived(b'\x50first')
+    tunnel.dataReceived(b'second')
+    if tcp.value() != b'RDPfirstsecond':
+        errors.append(u'SOCKS5 lost server data')
+
+    tunnel, tcp, _ = start('http://u:p@proxy:1234', '::1')
+    if tcp.value() != (b'CONNECT [::1]:3389 HTTP/1.1\r\nHost: [::1]:3389\r\n'
+                       b'Proxy-Authorization: Basic dTpw\r\n\r\n'):
+        errors.append(u'wrong HTTP CONNECT request')
+    tcp.clear()
+    tunnel.dataReceived(b'HTTP/1.1 200 OK\r\n\r')
+    if tcp.value():
+        errors.append(u'RDP started before the HTTP headers were complete')
+    tunnel.dataReceived(b'\nfirst')
+    if tcp.value() != b'RDPfirst' or clock.getDelayedCalls():
+        errors.append(u'HTTP CONNECT lost server data or a proxy timer is still running')
+
+    for url, reply, expected in (('http://proxy:1234', b'HTTP/1.1 407 error\r\n\r\n', '407'),
+                                 ('socks5://proxy:1234', b'\x05\xff', 'method'),
+                                 ('socks5://proxy:1234', None, 'timed out')):
+        tunnel, tcp, connector = start(url)
+        tcp.clear()
+        if reply is None:
+            clock.advance(5)
+        else:
+            tunnel.dataReceived(reply)
+        tunnel.connectionLost(None)
+        tunnel.factory.clientConnectionLost(connector, None)
+        if not tcp.disconnecting or tcp.value() or not failures or expected not in failures.pop():
+            errors.append(u'proxy failure did not stop the connection: %s' % expected)
+
+    for url in ('socks5://', 'http://proxy:0', 'http://proxy/path', 'ftp://user:secret@proxy'):
+        try:
+            Proxy(url)
+            errors.append(u'invalid proxy URL accepted')
+        except ValueError as e:
+            if 'secret' in str(e):
+                errors.append(u'proxy password in error message')
+
+
 def run(pure=False):
     """
     @param pure: {bool} the decoders are expected to be pure Python (pure wheel)
@@ -328,6 +420,7 @@ def run(pure=False):
     if not errors:
         _checkNoUnixSockets(errors)
         _checkVisualEffects(errors)
+        _checkProxy(errors)
     if not errors:
         from rdpy.protocol.rdp.channels import rdpdr_smartcard
         if len(rdpdr_smartcard.IOCTL_NAMES) != 48:

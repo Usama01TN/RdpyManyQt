@@ -9,7 +9,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rdpymanyqt"
-version = "3.8.1"
+version = "3.9.0"
 description = "RdpyManyQt: pure-Python Remote Desktop (RDP) client for every Qt binding (fork of rdpyqt)"
 readme = "README.md"
 license = "GPL-3.0-or-later"
