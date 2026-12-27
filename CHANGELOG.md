@@ -2,6 +2,18 @@
 
 RdpyManyQt 3.1.3 (2026) - by UsamaTN <ininou.oussematn@gmail.com>, forked from rdpyqt 2.1.6.
 
+## SOCKS5 and HTTP CONNECT proxies (3.9.0)
+
+- `rdpyqt --proxy URL`, the `proxy` property of `RdpViewerWidget` and the Proxy field of the demo
+  connect through a SOCKS5 or HTTP CONNECT proxy. The default is still a direct connection.
+- Both support a proxy user name and password (Basic for HTTP). With `user@host`, `rdpyqt`
+  prompts for the proxy password separately from the RDP password.
+- The Twisted connector includes the proxy handshake in the TCP connection timeout and opens
+  a new tunnel on each reconnect. The proxy resolves the server name and the client checks
+  the certificate against the RDP server. No extra package is needed.
+- `rdpy.selftest` checks the direct connection, both proxy protocols, authentication, split
+  replies, connection failures and timeouts without opening a socket.
+
 ## AVC and drdynvc channel changes & fixes (3.8.1):
 - AVC444 follows rdpyqt (commit b1d6e68, "Unify AVC444 decoder state"): `AvcDecoder` no longer creates an
   auxiliary decoder for the second stream. The chroma stream of an LC=0 frame and the LC=2 chroma updates are

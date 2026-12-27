@@ -215,6 +215,7 @@ class RdpViewerWidget(QWidget):
         """
         :param host: (str | unicode | QString) server name or address.
         :param port: (int) RDP port.
+        :param proxy: (str | unicode | QString) SOCKS5 or HTTP proxy URL, '' = direct connection.
         :param username: str | unicode | QString
         :param password: str | unicode | QString
         :param domain: str | unicode | QString
@@ -298,6 +299,7 @@ class RdpViewerWidget(QWidget):
         """
         host = kwargs.pop('host', u'')  # type: str
         port = kwargs.pop('port', 3389)  # type: int
+        proxy = kwargs.pop('proxy', u'')  # type: str
         username = kwargs.pop('username', u'')  # type: str
         password = kwargs.pop('password', u'')  # type: str
         domain = kwargs.pop('domain', u'')  # type: str
@@ -359,6 +361,7 @@ class RdpViewerWidget(QWidget):
         # Options (through the setters, which validate and normalize).
         self.__m_host = ''  # type: str
         self.__m_port = 3389  # type: int
+        self.__m_proxy = ''  # type: str
         self.__m_username = ''  # type: str
         self.__m_password = ''  # type: str
         self.__m_domain = ''  # type: str
@@ -412,6 +415,7 @@ class RdpViewerWidget(QWidget):
         self.__m_visualEffects = VisualEffects()  # type: VisualEffects
         self.setHost(host)
         self.setPort(port)
+        self.setProxy(proxy)
         self.setUsername(username)
         self.setPassword(password)
         self.setDomain(domain)
@@ -531,6 +535,14 @@ class RdpViewerWidget(QWidget):
         from rdpy.ui.qt import RDPClientQt, installQuitGuard
         from rdpy.protocol.rdp import rdp, audio_out
         from rdpy.core import layer
+        from rdpy.core.proxy import Proxy, connectTCP
+        try:
+            proxy = Proxy(self.__m_proxy) if self.__m_proxy else None
+        except ValueError as e:
+            self.__m_lastError = str(e)  # type: str
+            self.connectionFailed.emit(self.__m_lastError)
+            return
+        host, port = self.__m_host, self.__m_port
         installQuitGuard(QApplication.instance())  # sessions closed when the application quits
         viewer = self  # type: RdpViewerWidget
         width = self.__m_desktopWidth or max(640, self.width())  # type: int
@@ -574,7 +586,7 @@ class RdpViewerWidget(QWidget):
                 controller.setKeyboardLayout(viewer.getKeyboardLayout().name)
                 controller.setKeyboardType(viewer.getKeyboardType().name)
                 controller.setScreen(width, height)
-                controller.setSecurity(settings, viewer.getHost(), viewer.getPort(), attempts[self.attempt][1])
+                controller.setSecurity(settings, host, port, attempts[self.attempt][1])
                 controller.setAVC444Disabled(not viewer.isAvc444())
                 controller.setColorDepth(int(viewer.getColorDepth()))
                 if not viewer.isGraphicsPipeline():
@@ -661,6 +673,7 @@ class RdpViewerWidget(QWidget):
                 if isinstance(error, RDPSecurityNegoFail) and self.attempt + 1 < len(attempts) and \
                         not self.client._controller._isReady:
                     self.attempt += 1
+                    self.client = None  # disconnectFromHost can cancel the next connection
                     connector.connect()
                     return
                 if viewer._isCurrent(self):
@@ -691,11 +704,15 @@ class RdpViewerWidget(QWidget):
             """
             if factory.client is not None and factory.client._controller.isConnected():
                 factory.client._controller.close()
+            elif viewer._isCurrent(factory) and viewer.__m_connector is not None:
+                viewer.__m_connector.disconnect()
 
         self.destroyed.connect(closeOnDestroy)
         self._setState(RdpViewerWidget.State.Connecting)
-        self.__m_connector = reactor.connectTCP(
-            self.__m_host, self.__m_port, self.__m_factory, timeout=self.__m_connectTimeout / 1000.0)
+        try:
+            self.__m_connector = connectTCP(reactor, host, port, factory, self.__m_connectTimeout / 1000.0, proxy)
+        except ValueError as e:
+            self._onEnded(str(e), False)
 
     @pyqtSlot()
     def disconnectFromHost(self):
@@ -709,8 +726,9 @@ class RdpViewerWidget(QWidget):
         factory = self.__m_factory
         if factory is not None and factory.client is not None:
             factory.client._controller.close()
-        elif self.__m_connector is not None and getattr(self.__m_connector, 'state', '') == 'connecting':
-            self.__m_connector.stopConnecting()
+        elif self.__m_connector is not None:
+            # The TCP connection may already be open while the proxy is negotiating.
+            self.__m_connector.disconnect()
         else:
             if factory is not None:
                 factory.cancelled = True  # the session being built closes itself
@@ -1373,6 +1391,21 @@ class RdpViewerWidget(QWidget):
         """
         self.__m_port = max(1, min(65535, int(port)))  # type: int
         self.update()
+
+    def getProxy(self):
+        """
+        :return: str | unicode | QString
+        """
+        return self.__m_proxy
+
+    @pyqtSlot('QString')
+    @pyqtSlot(str)
+    def setProxy(self, proxy):
+        """
+        :param proxy: (str | unicode | QString) socks5:// or http:// URL for the next connection, '' = direct.
+        :return:
+        """
+        self.__m_proxy = proxy  # type: str
 
     def getUsername(self):
         """
@@ -2391,6 +2424,7 @@ class RdpViewerWidget(QWidget):
     Q_ENUMS('TransferStatus' if qVersion()[0] == '4' else TransferStatus)
     host = pyqtProperty('QString', fget=getHost, fset=setHost)  # type: pyqtProperty
     port = pyqtProperty(int, fget=getPort, fset=setPort)  # type: pyqtProperty
+    proxy = pyqtProperty('QString', fget=getProxy, fset=setProxy)  # type: pyqtProperty
     username = pyqtProperty('QString', fget=getUsername, fset=setUsername)  # type: pyqtProperty
     password = pyqtProperty('QString', fget=getPassword, fset=setPassword)  # type: pyqtProperty
     domain = pyqtProperty('QString', fget=getDomain, fset=setDomain)  # type: pyqtProperty

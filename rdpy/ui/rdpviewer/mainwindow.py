@@ -55,6 +55,11 @@ class MainWindow(QMainWindow):
         self.__m_user = QLineEdit(placeholderText=self.tr(u'User'))  # type: QLineEdit
         self.__m_pass = QLineEdit(placeholderText=self.tr(u'Password'))  # type: QLineEdit
         self.__m_pass.setEchoMode(QLineEdit.EchoMode.Password if hasattr(QLineEdit, 'EchoMode') else QLineEdit.Password)
+        self.__m_proxy = QLineEdit(placeholderText=self.tr(
+            u'Optional proxy URL: socks5://host:1080 or http://host:8080'))  # type: QLineEdit
+        self.__m_proxy.setToolTip(self.tr(u'For authentication use scheme://user:password@host:port'))
+        self.__m_proxy.setEchoMode(QLineEdit.EchoMode.PasswordEchoOnEdit if hasattr(QLineEdit, 'EchoMode')
+                                   else QLineEdit.PasswordEchoOnEdit)
         self.__m_security = QComboBox()  # type: QComboBox
         for preset in (RdpViewerWidget.SecurityPreset.Default, RdpViewerWidget.SecurityPreset.Maximum,
                        RdpViewerWidget.SecurityPreset.Compatible):
@@ -93,6 +98,10 @@ class MainWindow(QMainWindow):
         wdg = QWidget()  # type: QWidget
         layout = QVBoxLayout(wdg)  # type: QVBoxLayout
         layout.addLayout(bar)
+        proxyBar = QHBoxLayout()  # type: QHBoxLayout
+        proxyBar.addWidget(QLabel(self.tr(u'Proxy')))
+        proxyBar.addWidget(self.__m_proxy)
+        layout.addLayout(proxyBar)
         layout.addWidget(self.__m_viewer, 1)
         self.setCentralWidget(wdg)
 
@@ -105,9 +114,15 @@ class MainWindow(QMainWindow):
         if viewer.getState() != RdpViewerWidget.State.Idle:
             viewer.disconnectFromHost()
             return
-        host, _, port = self.__m_host.text().strip().partition(u':')
+        from rdpy.core.proxy import parseTarget
+        try:
+            host, port = parseTarget(self.__m_host.text().strip())
+        except ValueError as e:
+            self.onFailed(str(e))
+            return
         viewer.setHost(host)
-        viewer.setPort(int(port) if port.isdigit() else 3389)
+        viewer.setPort(port)
+        viewer.setProxy(self.__m_proxy.text().strip())
         viewer.setUsername(self.__m_user.text())
         viewer.setPassword(self.__m_pass.text())
         viewer.setSecurityPreset(self.__m_security.currentData())
